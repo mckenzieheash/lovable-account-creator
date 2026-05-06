@@ -47,7 +47,13 @@ export default async function handler(req, res) {
         password 
       });
     } catch (err) {
-      console.log("Mail.tm account may already exist, continuing...");
+      if (err.response && err.response.status === 409) {
+        console.log("Mail.tm account already exists, continuing...");
+      } else {
+        throw new Error(
+          `Failed to create mail.tm account: ${err.response?.status || ''} ${err.response?.data?.detail || err.message}`
+        );
+      }
     }
 
     // 3. Ottenere token mail.tm
@@ -105,7 +111,8 @@ export default async function handler(req, res) {
             headers: { Authorization: `Bearer ${mailToken}` },
           });
 
-          const html = String(full.data.html || full.data.text || "");
+          const htmlParts = full.data.html;
+          const html = Array.isArray(htmlParts) ? htmlParts.join("") : String(htmlParts || full.data.text || "");
           const linkMatch = html.match(/https?:\/\/[^\s"'<>]*oobCode[^\s"'<>]*/g);
 
           if (linkMatch && linkMatch.length > 0) {
